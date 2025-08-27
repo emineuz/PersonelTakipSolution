@@ -1,0 +1,6 @@
+@PersonelTakipAPI_HostAddress = http://localhost:5286
+
+GET {{PersonelTakipAPI_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
