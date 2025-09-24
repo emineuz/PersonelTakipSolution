@@ -1,43 +1,51 @@
-﻿import { Link, NavLink, useNavigate, useLocation }from "react-router-dom";
-import { useEffect, useState } from "react";
-
+﻿// src/components/TopBar.tsx
+import { Link, NavLink, useNavigate } from "react-router-dom";
+import "./../App.css";
 
 export default function Topbar() {
-
-        
     const navigate = useNavigate();
-    const location = useLocation(); // route değişince yeniden render tetikler
-    const loggedIn = !!localStorage.getItem("token"); // state yok, her render yeniden okunur
 
-    const link = { marginRight: 12, textDecoration: "none" } as const;
-    const active: React.CSSProperties = { fontWeight: 700, textDecoration: "underline" };
+    const loggedIn = !!localStorage.getItem("token");
+    const isAdmin =
+        (localStorage.getItem("role") || "").toLowerCase() === "admin";
 
+    const linkClass = ({ isActive }: { isActive: boolean }) =>
+        `navlink ${isActive ? "active" : ""}`;
+
+    const handleLogout = () => {
+        localStorage.removeItem("token");
+        localStorage.removeItem("role");
+        navigate("/login", { replace: true });
+    };
 
     return (
-        <nav style={{ padding: 12, borderBottom: "1px solid #eee", display: "flex", alignItems: "center" }}>
-            <Link to="/" style={{ ...link, marginRight: 24 }}>PersonelTakip</Link>
+        <header className="topbar">
+            {/* Brand → "/" (RootRedirect akıllı yönlendiriyor) */}
+            <Link to="/" className="logo">PersonelTakip</Link>
 
-            {loggedIn ? (
+            {/* Üst sekmeler (sadece girişliyken) */}
+            {loggedIn && (
                 <>
-                    <NavLink to="/profile" style={({ isActive }) => ({ ...link, ...(isActive ? active : {}) })}>Profil</NavLink>
-                    <NavLink to="/works" style={({ isActive }) => ({ ...link, ...(isActive ? active : {}) })}>İşler</NavLink>
-                    <span style={{ flex: 1 }} />
-                    <button
-                        type="button"
-                        onClick={() => {
-                            localStorage.removeItem("token");
-                            navigate("/login", { replace: true });
-                        }}
-                    >
-                        Çıkış
-                    </button>
-                </>
-            ) : (
-                <>
-                    <span style={{ flex: 1 }} />
-                         <NavLink to="/login" style={({ isActive }) => ({ ...link, ...(isActive ? active : {}) })}>Giriş</NavLink>
+                    <NavLink to="/profile" className={linkClass}>Profil</NavLink>
+                    <NavLink to="/works" className={linkClass}>İşler</NavLink>
+                    {isAdmin && (
+                        <NavLink to="/admin/users" className={linkClass}>Kullanıcılar</NavLink>
+                    )}
                 </>
             )}
-        </nav>
+
+            <div className="spacer" />
+
+            {/* Sağ taraf (Giriş/Çıkış) */}
+            {loggedIn ? (
+                <button className="btn ghost" onClick={handleLogout}>
+                    Çıkış
+                </button>
+            ) : (
+                <NavLink to="/login" className={linkClass}>
+                    Giriş
+                </NavLink>
+            )}
+        </header>
     );
 }

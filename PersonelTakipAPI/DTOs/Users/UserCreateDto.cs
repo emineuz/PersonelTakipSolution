@@ -1,14 +1,17 @@
-﻿namespace PersonelTakipAPI.DTOs.Users
+﻿using System.ComponentModel.DataAnnotations;
+
+public class UserCreateDto
 {
-    public class UserCreateDto
-    {
-        public string Email { get; set; } = default!;
-        public string FullName { get; set; } = default!;
-        public string? Unit { get; set; }    
-        public string Password { get; set; } = default!;
-        public string Role { get; set; } = "Employee"; // "Admin" | "Employee"
-    }
+    [Required, EmailAddress]
+    public string Email { get; set; } = null!;
 
+    [Required]
+    public string FullName { get; set; } = null!;
 
+    public string? Unit { get; set; }
+
+    [Required]
+    public string Password { get; set; } = null!;
+
+    public string Role { get; set; } = "Employee";
 }
-

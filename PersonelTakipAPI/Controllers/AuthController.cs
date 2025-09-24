@@ -19,114 +19,183 @@ namespace PersonelTakipAPI.Controllers
     [Route("api/[controller]")]
     public class AuthController : ControllerBase 
     {
+        private readonly UserManager<AppUser> _userManager;
+        private readonly SignInManager<AppUser> _signInManager;
+        private readonly IConfiguration _config;
 
-        private readonly UserManager<AppUser> _um;
-        private readonly IConfiguration _cfg;
-
-        public AuthController(UserManager<AppUser> um, IConfiguration cfg)
-        {   
-            _um = um;
-            _cfg = cfg;
+        public AuthController(
+            UserManager<AppUser> userManager,
+            SignInManager<AppUser> signInManager,
+            IConfiguration config)
+        {
+            _userManager = userManager;
+            _signInManager = signInManager;
+            _config = config;
         }
 
-        public record LoginDto(string Email, string Password);
-        
+
+        public class LoginDto
+        {
+            public string Email { get; set; } = string.Empty;
+            public string Password { get; set; } = string.Empty;
+        }
+
+
         [HttpGet("ping")]
         public IActionResult Ping() => Ok("auth ok");
 
 
-        [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme)]
         [HttpGet("profile")]
-        public IActionResult Profile()
+        [Authorize]
+        public async Task<ActionResult<ProfileDto>> Profile()
         {
+            var user = await _userManager.GetUserAsync(User);
+            if (user == null) return Unauthorized();
+
+            var roles = await _userManager.GetRolesAsync(user);
+
             var dto = new ProfileDto
             {
-                UserName = User.Identity?.Name ?? "unknown",
-                FullName = User.FindFirstValue("full_name")        // yoksa sabit verebilirsin
-                        ?? User.Identity?.Name ?? "unknown",
-                Email = User.FindFirstValue(ClaimTypes.Email) ?? "unknown@example.com",
-                Roles = User.FindAll(ClaimTypes.Role).Select(r => r.Value).ToArray()
+              
+                FullName = user.FullName ?? "",
+                Email = user.Email ?? "",
+                Roles = roles.ToArray(),
+                // Eğer DTO'na Unit eklediysen aç:
+                Unit = user.Unit?.ToString()   //
             };
 
-            // DİKKAT: Ok(dto) — boş Ok() veya NoContent() değil!
             return Ok(dto);
         }
 
 
+        [HttpPost("login")]
         [AllowAnonymous]
-        [HttpPost("login")] 
         public async Task<IActionResult> Login([FromBody] LoginDto dto)
         {
+            if (string.IsNullOrWhiteSpace(dto.Email) || string.IsNullOrWhiteSpace(dto.Password))
+                return BadRequest(new { message = "Email ve şifre zorunludur." });
 
-            var user = await _um.FindByEmailAsync(dto.Email); //KULLANICIYI EMAİLİNE GÖRE BUL
+            var user = await _userManager.FindByEmailAsync(dto.Email.Trim().ToLower());
             if (user == null)
-                return Unauthorized();
+                return Unauthorized(new { message = "Kullanıcı bulunamadı." });
 
-            var passwordOK = await _um.CheckPasswordAsync(user, dto.Password); //ŞİFREYİ KONTROL ET
-            if (!passwordOK)
-                return Unauthorized();
+            var signIn = await _signInManager.CheckPasswordSignInAsync(user, dto.Password, lockoutOnFailure: true);
+            if (!signIn.Succeeded)
+                return Unauthorized(new { message = "Geçersiz şifre." });
 
+            var roles = await _userManager.GetRolesAsync(user);
+            var token = CreateJwt(user, roles);
 
-            var roles = await _um.GetRolesAsync(user); // kullanıcı rollerini al
+            // Frontend’in kolayca normalize edebilmesi için hem roles[] hem role tekil string döndürüyoruz
+            return Ok(new
+            {
+                token,
+                roles,
+                role = roles.FirstOrDefault()
+            });
+        }
+
+        [HttpPut("profile")]
+        [Authorize]
+        public async Task<IActionResult> UpdateProfile([FromBody] UpdateProfileDto dto)
+        {
+            if (dto == null) return BadRequest(new { message = "Veri bulunamadı." });
+
+            var user = await _userManager.GetUserAsync(User);
+            if (user == null) return Unauthorized();
+
+            if (!string.IsNullOrWhiteSpace(dto.FullName))
+                user.FullName = dto.FullName.Trim();
+
+            // AppUser.Unit bir enum ise:
+            if (!string.IsNullOrWhiteSpace(dto.Unit))
+            {
+                user.Unit = ParseUnit(dto.Unit);
+            }
+            // Eğer AppUser.Unit string ise şunu kullan:
+            // user.Unit = string.IsNullOrWhiteSpace(dto.Unit) ? user.Unit : dto.Unit;
+
+            var res = await _userManager.UpdateAsync(user);
+            if (!res.Succeeded)
+                return BadRequest(new { errors = res.Errors.Select(e => e.Description) });
+
+            return NoContent();
+        }
+        [HttpPut("change-password")]
+        [Authorize]
+        public async Task<IActionResult> ChangePassword([FromBody] ChangePasswordDto dto)
+        {
+            if (dto == null) return BadRequest(new { message = "Veri bulunamadı." });
+            if (string.IsNullOrWhiteSpace(dto.CurrentPassword) || string.IsNullOrWhiteSpace(dto.NewPassword))
+                return BadRequest(new { message = "Mevcut şifre ve yeni şifre gereklidir." });
+
+            if (!string.IsNullOrEmpty(dto.NewPasswordConfirm) && dto.NewPassword != dto.NewPasswordConfirm)
+                return BadRequest(new { message = "Yeni şifre ile tekrarı uyuşmuyor." });
+
+            var user = await _userManager.GetUserAsync(User);
+            if (user == null) return Unauthorized();
+
+            var result = await _userManager.ChangePasswordAsync(user, dto.CurrentPassword, dto.NewPassword);
+            if (!result.Succeeded)
+                return BadRequest(new { errors = result.Errors.Select(e => e.Description) });
+
+            await _signInManager.RefreshSignInAsync(user);
+            return NoContent();
+        }
+        private string CreateJwt(AppUser user, IEnumerable<string> roles)
+        {
+            var issuer = _config["Jwt:Issuer"];
+            var audience = _config["Jwt:Audience"];
+            var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_config["Jwt:Key"]!));
+            var creds = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
 
             var claims = new List<Claim>
             {
-                 new(ClaimTypes.NameIdentifier, user.Id),
-                 new(ClaimTypes.Name, user.UserName ?? ""),
-                 new(ClaimTypes.Email, user.Email ?? "")
+                new Claim(JwtRegisteredClaimNames.Sub, user.Id),
+                new Claim(JwtRegisteredClaimNames.Email, user.Email ?? ""),
+                new Claim(ClaimTypes.NameIdentifier, user.Id),
+                new Claim(ClaimTypes.Name, user.UserName ?? user.Email ?? "")
             };
-            // Rolleri claim olarak ekle
 
-            claims.AddRange(roles.Select(r => new Claim(ClaimTypes.Role, r)));
-
-            // appsettings.json -> Jwt bölümünden ayarları al
-
-            var issuer = _cfg["Jwt:Issuer"];
-            var audience = _cfg["Jwt:Audience"];
-            var keyText = _cfg["Jwt:Key"];
-
-            if (string.IsNullOrWhiteSpace(keyText))
-                return StatusCode(500, "JWT Key eksik (appsettings.json -> Jwt:Key).");
-
-            var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(keyText));
-            // key'İ stringden byte[]e çevir
-
-
-            var creds = new SigningCredentials(key, SecurityAlgorithms.HmacSha256); // imzalama kimlik bilgilerini oluştur(hangi anahtar hangi algoritma)
-
-
-            // token oluşturuldu
-            var token = new JwtSecurityToken(
-                 issuer: issuer,
-                 audience: audience,
-                 claims: claims,
-                 expires: DateTime.UtcNow.AddHours(8),
-                 signingCredentials: creds); //hangi anahtar/algoritma ile imzalanacak, claimler, ne zaman bitecek vs.
-
-            // Token nesnesini string formata çevir
-            var tokenStr = new JwtSecurityTokenHandler().WriteToken(token); //WriteToken → eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9... gibi tek satırlık JWT üretir.
-
-
-            // Client'a döndüğümüz yanıt (token + biraz kullanıcı bilgisi)
-            return Ok(new
+            foreach (var r in roles)
             {
-                token = tokenStr,
-                user = new { user.FullName, user.Email, roles }
-            });
+                // .NET claim standardı + kısa "role" claim’i
+                claims.Add(new Claim(ClaimTypes.Role, r));
+                claims.Add(new Claim("role", r));
+            }
 
+            var token = new JwtSecurityToken(
+                issuer: issuer,
+                audience: audience,
+                claims: claims,
+                notBefore: DateTime.UtcNow,
+                expires: DateTime.UtcNow.AddDays(7),
+                signingCredentials: creds);
 
-
-
-
-
-
-
-
-
-
-
-
+            return new JwtSecurityTokenHandler().WriteToken(token);
         }
 
+        private static UnitType? ParseUnit(string? unit)
+        {
+            if (string.IsNullOrWhiteSpace(unit)) return null;
+            return Enum.TryParse<UnitType>(unit, true, out var parsed) ? parsed : (UnitType?)null;
+        }
     }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 }
+
+
+

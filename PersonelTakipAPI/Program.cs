@@ -1,11 +1,11 @@
 ﻿using System.Text;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
+using Microsoft.OpenApi.Models;
 using PersonelTakipAPI.Data;
 using PersonelTakipAPI.Domain;
-using Microsoft.AspNetCore.Authentication.JwtBearer;
-using Microsoft.OpenApi.Models;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -13,12 +13,18 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddDbContext<AppDbContext>(opt =>
     opt.UseNpgsql(builder.Configuration.GetConnectionString("Default")));
 
-// Identity
-builder.Services.AddIdentity<AppUser, IdentityRole>()
-    .AddEntityFrameworkStores<AppDbContext>()
-    .AddDefaultTokenProviders();
+// Identity (roller aktif)
+builder.Services.AddIdentity<AppUser, IdentityRole>(opt =>
+{
+    opt.User.AllowedUserNameCharacters =
+        "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-._@+";
+    opt.User.RequireUniqueEmail = true;
+    // şifre/lockout politikalarını burada ayarlayabilirsin
+})
+.AddEntityFrameworkStores<AppDbContext>()
+.AddDefaultTokenProviders();
 
-// JWT (default scheme’leri ayarla)
+// JWT
 builder.Services.AddAuthentication(options =>
 {
     options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
@@ -39,8 +45,14 @@ builder.Services.AddAuthentication(options =>
 });
 builder.Services.AddAuthorization();
 
-builder.Services.AddControllers();
+// JSON (camel/pascal farketmesin)
+builder.Services.AddControllers()
+    .AddJsonOptions(o =>
+    {
+        o.JsonSerializerOptions.PropertyNameCaseInsensitive = true;
+    });
 
+// Swagger
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(c =>
 {
@@ -56,31 +68,26 @@ builder.Services.AddSwaggerGen(c =>
     });
     c.AddSecurityRequirement(new OpenApiSecurityRequirement
     {
-        { new OpenApiSecurityScheme
+        {
+            new OpenApiSecurityScheme
             { Reference = new OpenApiReference { Type = ReferenceType.SecurityScheme, Id = "Bearer" } },
-          Array.Empty<string>() }
+            Array.Empty<string>()
+        }
     });
 });
 
-// Program.cs – Services
+// CORS (localhost izinli)
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("fe", policy =>
     {
-        policy
-            // localhost ve 127.0.0.1’den gelen TÜM origin’lere izin ver (http/https ve tüm portlar)
-            .SetIsOriginAllowed(origin =>
-            {
-                try
-                {
-                    var u = new Uri(origin);
-                    return u.Host == "localhost" || u.Host == "127.0.0.1";
-                }
-                catch { return false; }
-            })
-            .AllowAnyHeader()
-            .AllowAnyMethod();
-        // .AllowCredentials(); // cookie tabanlı auth kullanmıyorsan GEREK YOK
+        policy.SetIsOriginAllowed(origin =>
+        {
+            try { var u = new Uri(origin); return u.Host == "localhost" || u.Host == "127.0.0.1"; }
+            catch { return false; }
+        })
+        .AllowAnyHeader()
+        .AllowAnyMethod();
     });
 });
 
@@ -96,35 +103,43 @@ app.UseRouting();
 app.UseCors("fe");
 app.UseAuthentication();
 app.UseAuthorization();
+
 app.MapControllers();
 
-// --- Admin seed (aynen kalabilir) ---
+// ======= ROL + ADMİN SEED (DÜZELTİLDİ) =======
 using (var scope = app.Services.CreateScope())
 {
     var um = scope.ServiceProvider.GetRequiredService<UserManager<AppUser>>();
     var rm = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>();
 
-    foreach (var r in new[] { "Admin", "User" })
-        if (!await rm.RoleExistsAsync(r)) await rm.CreateAsync(new IdentityRole(r));
+    // 🔴 BURASI "Admin" ve "Employee" olmalı (daha önce "User" yazdığı için hata aldın)
+    foreach (var r in new[] { "Admin", "Employee" })
+        if (!await rm.RoleExistsAsync(r))
+            await rm.CreateAsync(new IdentityRole(r));
 
-    var email = "admin@demo.com";
+    // Varsayılan admin
+    var email = "admin@demo.com".Trim().ToLowerInvariant();
     var admin = await um.FindByEmailAsync(email);
     if (admin == null)
     {
         admin = new AppUser
         {
-            UserName = email,
+            UserName = email,       // username = email
             Email = email,
             EmailConfirmed = true,
             FullName = "Sistem Yöneticisi",
             LockoutEnabled = false
         };
         var res = await um.CreateAsync(admin, "Admin123!");
-        if (!res.Succeeded) throw new Exception(string.Join(", ", res.Errors.Select(e => e.Description)));
+        if (!res.Succeeded)
+            throw new Exception(string.Join(", ", res.Errors.Select(e => e.Description)));
+
         await um.AddToRoleAsync(admin, "Admin");
     }
+
     await um.SetLockoutEnabledAsync(admin, false);
     await um.SetLockoutEndDateAsync(admin, null);
 }
+// ==============================================
 
 app.Run();
