@@ -86,9 +86,20 @@ After logging in, you can change this password or create additional admin/employ
 
 ---
 
+
 ## 📸 Screenshots
-_Add your application screenshots here, for example:_
-...
+
+Here are some screenshots of the application in action:
+
+### Personnel Management Page
+![Personnel Page](screenshots/personnelPage.png)
+
+### Profile Page
+![Profile Page](screenshots/profilePage.png)
+
+### Work List Page
+![Work List Page](screenshots/WorkListPage.png)
+
 
 
 📸 Screenshots
