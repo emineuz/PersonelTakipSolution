@@ -37,7 +37,7 @@ namespace PersonelTakipAPI.Controllers
             var items = new List<UserListItemDto>();
             foreach (var u in users)
             {
-                var roles = await _userManager.GetRolesAsync(u); // ✔️ Rolü buradan al
+                var roles = await _userManager.GetRolesAsync(u); //  Rolü buradan al
                 items.Add(new UserListItemDto
                 {
                     Id = u.Id,
@@ -58,7 +58,7 @@ namespace PersonelTakipAPI.Controllers
         {
             _logger.LogInformation("Create dto raw Email={Email} FullName={FullName}", dto.Email, dto.FullName);
 
-            // 1) ModelState doğrulaması (DataAnnotations çalışsın)
+            // 1) ModelState doğrulaması 
             if (!ModelState.IsValid)
             {
                 var errs = ModelState.Values.SelectMany(v => v.Errors).Select(e => e.ErrorMessage);
@@ -82,7 +82,7 @@ namespace PersonelTakipAPI.Controllers
             // 4) Kullanıcı oluştur — UserName = Email
             var user = new AppUser
             {
-                UserName = email,     // 🔑 ayrı username istemiyoruz
+                UserName = email,   
                 Email = email,
                 FullName = fullName,
                 Unit = ParseUnit(dto.Unit),
@@ -166,7 +166,7 @@ namespace PersonelTakipAPI.Controllers
                 await _userManager.AddToRoleAsync(u, dto.Role);
             }
 
-            // Şifre yenile (opsiyonel)
+            // Şifre yenile 
             if (!string.IsNullOrWhiteSpace(dto.NewPassword))
             {
                 var token = await _userManager.GeneratePasswordResetTokenAsync(u);

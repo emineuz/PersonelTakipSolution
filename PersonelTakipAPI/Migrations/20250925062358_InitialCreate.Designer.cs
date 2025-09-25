@@ -9,11 +9,11 @@ using PersonelTakipAPI.Data;
 
 #nullable disable
 
-namespace PersonelTakipAPI.Data.Migrations
+namespace PersonelTakipAPI.Migrations
 {
     [DbContext(typeof(AppDbContext))]
-    [Migration("20250826121620_IdentityTables_v2")]
-    partial class IdentityTables_v2
+    [Migration("20250925062358_InitialCreate")]
+    partial class InitialCreate
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -177,8 +177,10 @@ namespace PersonelTakipAPI.Data.Migrations
                         .HasColumnType("boolean");
 
                     b.Property<string>("FullName")
-                        .IsRequired()
                         .HasColumnType("text");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean");
 
                     b.Property<bool>("LockoutEnabled")
                         .HasColumnType("boolean");
@@ -254,8 +256,7 @@ namespace PersonelTakipAPI.Data.Migrations
 
                     b.Property<string>("Title")
                         .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)");
+                        .HasColumnType("text");
 
                     b.Property<int>("Unit")
                         .HasColumnType("integer");

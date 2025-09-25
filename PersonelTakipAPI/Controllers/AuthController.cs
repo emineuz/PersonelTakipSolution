@@ -60,8 +60,8 @@ namespace PersonelTakipAPI.Controllers
                 FullName = user.FullName ?? "",
                 Email = user.Email ?? "",
                 Roles = roles.ToArray(),
-                // Eğer DTO'na Unit eklediysen aç:
-                Unit = user.Unit?.ToString()   //
+          
+                Unit = user.Unit?.ToString()   
             };
 
             return Ok(dto);

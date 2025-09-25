@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import {
     addWork, updateWork, getWorks, toggleComplete, deleteWork,
-    unassign, type WorkItem                       // ← assignMe kaldırıldı
+    unassign, type WorkItem                      
 } from "../services/Work";
 import { api } from "../services/http";
 import { getUsers } from "../services/users";
@@ -193,7 +193,7 @@ export default function WorkList() {
                                 </td>
                                 <td>{it.createdAt ? new Date(it.createdAt).toLocaleString() : "-"}</td>
                                 <td style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                                    {/* "Kendime Ata" kaldırıldı */}
+                                 
                                     <button type="button" onClick={() => onUnassign(it.id)}>Atamayı Kaldır</button>
 
                                     {isAdmin && (editingId === it.id ? (

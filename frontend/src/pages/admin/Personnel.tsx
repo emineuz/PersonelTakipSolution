@@ -60,7 +60,7 @@ export default function PersonnelPage() {
             role: add.role
         };
 
-        console.log("CREATE PAYLOAD >>", payload);    // 🔎 Chrome DevTools Console'da kontrol et
+        console.log("CREATE PAYLOAD >>", payload);   
 
         setLoading(true);
         try {

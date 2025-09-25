@@ -76,7 +76,7 @@ namespace PersonelTakipAPI.Controllers
                     w.Id, w.Title, w.IsCompleted, w.CreatedAt, w.AssignedUserId, w.Unit))
                 .ToListAsync();
 
-            // FE "total" bekliyor; eski kodla uyum için totalCount da bırakıldı
+            
             return Ok(new { total, totalCount = total, page, pageSize, items });
         }
 
@@ -98,7 +98,7 @@ namespace PersonelTakipAPI.Controllers
             if (string.IsNullOrWhiteSpace(dto.Title))
                 return BadRequest("Title zorunludur.");
 
-            // Assigned user varsa varlığını doğrula
+           
             if (!string.IsNullOrWhiteSpace(dto.AssignedUserId))
             {
                 var exists = await _db.Users.AsNoTracking().AnyAsync(u => u.Id == dto.AssignedUserId);
@@ -108,8 +108,8 @@ namespace PersonelTakipAPI.Controllers
             var w = new WorkItem
             {
                 Title = dto.Title.Trim(),
-                Description = dto.Description?.Trim() ?? string.Empty,     // Description kolonunuz not-null ise boş string veriyoruz
-                Unit = dto.Unit ?? UnitType.Design,                        // Unit not-null ise varsayılan ver
+                Description = dto.Description?.Trim() ?? string.Empty,     
+                Unit = dto.Unit ?? UnitType.Design,                        
                 AssignedUserId = string.IsNullOrWhiteSpace(dto.AssignedUserId) ? null : dto.AssignedUserId,
                 CreatedAt = DateTime.UtcNow,
                 IsCompleted = false,

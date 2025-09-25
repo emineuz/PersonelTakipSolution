@@ -19,7 +19,7 @@ builder.Services.AddIdentity<AppUser, IdentityRole>(opt =>
     opt.User.AllowedUserNameCharacters =
         "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-._@+";
     opt.User.RequireUniqueEmail = true;
-    // şifre/lockout politikalarını burada ayarlayabilirsin
+    // şifre
 })
 .AddEntityFrameworkStores<AppDbContext>()
 .AddDefaultTokenProviders();
@@ -45,7 +45,7 @@ builder.Services.AddAuthentication(options =>
 });
 builder.Services.AddAuthorization();
 
-// JSON (camel/pascal farketmesin)
+// JSON 
 builder.Services.AddControllers()
     .AddJsonOptions(o =>
     {
@@ -76,7 +76,7 @@ builder.Services.AddSwaggerGen(c =>
     });
 });
 
-// CORS (localhost izinli)
+// CORS 
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("fe", policy =>
@@ -106,13 +106,13 @@ app.UseAuthorization();
 
 app.MapControllers();
 
-// ======= ROL + ADMİN SEED (DÜZELTİLDİ) =======
+// ======= ROL + ADMİN SEED 
 using (var scope = app.Services.CreateScope())
 {
     var um = scope.ServiceProvider.GetRequiredService<UserManager<AppUser>>();
     var rm = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>();
 
-    // 🔴 BURASI "Admin" ve "Employee" olmalı (daha önce "User" yazdığı için hata aldın)
+   
     foreach (var r in new[] { "Admin", "Employee" })
         if (!await rm.RoleExistsAsync(r))
             await rm.CreateAsync(new IdentityRole(r));
